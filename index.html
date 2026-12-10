@@ -268,8 +268,14 @@ let D=null,micKnown=false,micOn=false,ourStop=false,fin=[],part=[],listen=null;
 function micUI(){
   const b=document.querySelector('#pace button[data-v=voice]'),n=$('#micNote');
   b.disabled=!D;$('#mOpen').disabled=!D;
-  if(!micKnown){n.textContent='Checking the microphone…';return}
-  if(!D){if(S.voice){S.voice=false;syncUI()}n.textContent='My voice needs Chrome on Android or the Claude desktop app. Timer pace works everywhere.';return}
+  if(!micKnown){n.textContent='Checking the microphone… this can take up to a minute.';return}
+  if(!D){
+    if(S.voice){S.voice=false;syncUI()}
+    n.textContent=micWhy==='nohost'
+      ?'My voice is off: this copy of the page is not connected to Claude. Open it from its claude.ai link while signed in.'
+      :'My voice is off: Claude\'s microphone is not offered here. It works in the Chrome browser app signed in to claude.ai (Android or computer), not inside the Claude mobile app, an in-app browser, or on iPhone. Timer pace works everywhere.';
+    return;
+  }
   n.textContent=S.voice?'The text waits for you and moves as you speak. The first time, you\'ll be asked to allow the microphone.':'Pick My voice to have the text follow you as you speak.';
 }
 function micDot(){$('#mic').classList.toggle('on',micOn);$('#micT').textContent=micOn?'Listening':'Mic off'}
@@ -288,17 +294,24 @@ function micLost(reason){
   if(listen==='play'&&state==='run'&&V)pause('The microphone stopped'+(reason?' ('+reason+')':'')+'. Tap Resume to listen again.');
   else if(listen==='meas'&&mState==='listen')measDone();
 }
-if(window.claude&&typeof claude.use==='function'){
-  claude.use('dictation').then(d=>{
-    D=d;micKnown=true;
+let micWhy='checking';
+function initMic(tries){
+  const c=window.claude;
+  if(!c||typeof c.use!=='function'){
+    if(tries<75){setTimeout(()=>initMic(tries+1),200);return}
+    micKnown=true;micWhy='nohost';micUI();return;
+  }
+  c.use('dictation').then(d=>{
+    D=d;micKnown=true;micWhy=d?'ok':'null';
     if(d){
       d.onPartial(({text})=>{part=toWords(text);heard()});
       d.onFinal(({text})=>{fin=fin.concat(toWords(text)).slice(-40);part=[];heard()});
       d.onState(({state:st,reason})=>{micOn=st==='listening';micDot();if(st==='idle'){if(ourStop){ourStop=false;return}micLost(reason)}});
     }
     micUI();
-  }).catch(()=>{micKnown=true;micUI()});
-}else micKnown=true;
+  }).catch(()=>{micKnown=true;micWhy='null';micUI()});
+}
+initMic(0);
 
 /* ---------- home ---------- */
 const txt=$('#txt');txt.value=text;
