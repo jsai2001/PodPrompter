@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Teleprompter</title>
+<meta name="claude:search" content="A phone teleprompter that shows a pasted script as big white words on a black screen, paced like a conversational podcast host. Paste a transcript, pick a speed and text size, and read it phrase by phrase or as a scrolling prompter, tapping to pause and swiping to skip or change speed. Also called an autocue or script reader for recording videos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Noto+Sans+Devanagari:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet studio tool, nothing between you and the words.
+   IDEA: a broadcast autocue with a red recording light.
+   PICTURE: the script itself, huge, white on pure black.
+   COLOUR and TYPE: black, white, recording-light red, one yellow for emphasis; Atkinson Hyperlegible + Noto Sans Devanagari.
+   LAYOUT: one phone column: estimate, script, settings, sticky Start. */
+:root{color-scheme:dark;--rec:#ff3b30;--em:#ffd60a;--fs:44px;--f:'Atkinson Hyperlegible','Noto Sans Devanagari',system-ui,-apple-system,'Segoe UI',sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:#000;color:#fff}
+body{font:16px/1.5 var(--f);overflow-x:clip;-webkit-text-size-adjust:100%}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--em);outline-offset:2px}
+#home{max-width:720px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 140px max(16px,env(safe-area-inset-left))}
+.top{display:flex;align-items:center;gap:12px;margin:6px 0 4px}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--rec);box-shadow:0 0 14px var(--rec);flex:none}
+h1{font-size:clamp(32px,8vw,46px);line-height:1.05;margin:0}
+.sub{color:#9a9a9a;margin:6px 0 22px}
+.est{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;border-top:1px solid #222;border-bottom:1px solid #222;padding:14px 0;margin-bottom:18px}
+.est b{font-size:clamp(48px,14vw,80px);line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.est span{color:#9a9a9a}
+textarea{width:100%;min-height:42vh;background:#0c0c0c;border:1px solid #2a2a2a;border-radius:14px;padding:16px;font-size:18px;line-height:1.55;resize:vertical}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:8px;flex-wrap:wrap}
+.note{color:#8a8a8a;font-size:14px}
+.ghost{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid #333;background:#111;font-weight:700}
+details{margin-top:14px;border:1px solid #222;border-radius:12px;padding:4px 14px}
+summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700}
+details ul{margin:0 0 12px;padding-left:18px;color:#bbb}
+code{background:#1c1c1c;padding:1px 6px;border-radius:5px;color:var(--em);overflow-wrap:anywhere}
+.set{display:grid;gap:20px;margin-top:26px}
+.lab{display:flex;justify-content:space-between;color:#bbb;font-size:15px;margin-bottom:8px}
+.lab output{color:#fff;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:#121212;border:1px solid #2a2a2a;border-radius:12px;padding:4px;gap:4px}
+.seg button{min-height:44px;border:0;border-radius:9px;background:transparent;color:#aaa;font-weight:700;line-height:1.15;padding:4px}
+.seg button small{display:block;font-weight:400;font-size:13px;opacity:.75}
+.seg button[aria-pressed=true]{background:#fff;color:#000}
+input[type=range]{width:100%;height:44px;accent-color:var(--rec);margin:0}
+.pv{background:#000;border:1px solid #222;border-radius:12px;padding:18px 14px;text-align:center;font-weight:700;font-size:var(--fs);line-height:1.18;overflow:hidden;max-height:3.8em}
+.tgs{border-top:1px solid #1d1d1d}
+.tg{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid #1d1d1d}
+.tg small{display:block;color:#8a8a8a;font-size:13px}
+.tg input{appearance:none;-webkit-appearance:none;flex:none;width:50px;height:30px;border-radius:15px;background:#333;position:relative;transition:background .2s;margin:0;cursor:pointer}
+.tg input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.tg input:checked{background:var(--rec)}.tg input:checked::after{transform:translateX(20px)}
+.go{position:fixed;left:0;right:0;bottom:0;padding:22px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:linear-gradient(transparent,#000 35%);display:flex;justify-content:center;gap:10px;z-index:5}
+.go>div{width:100%;max-width:720px;display:flex;gap:10px}
+.big{flex:1;min-height:58px;border:0;border-radius:16px;background:var(--rec);color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
+.big i{width:14px;height:14px;border-radius:50%;background:#fff}
+.alt{flex:1;min-height:58px;border-radius:16px;border:1px solid #444;background:#151515;font-weight:700;font-size:16px;line-height:1.15}
+#msg{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:#222;padding:10px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;white-space:nowrap}
+/* stage */
+#stage{position:fixed;inset:0;background:#000;display:none;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden;z-index:10}
+#stage.on{display:block}
+.flip{transform:scaleX(-1)}
+#ph{position:absolute;left:0;right:0;padding:0 max(6vw,env(safe-area-inset-left));text-align:center;top:50%;transform:translateY(-50%)}
+#ph.near{top:calc(env(safe-area-inset-top) + 9vh);transform:none}
+#ph.near.flip,#ph.flip{transform:scaleX(-1)}#ph.flip:not(.near){transform:translateY(-50%) scaleX(-1)}
+#cur{font-size:var(--fs);line-height:1.18;font-weight:700;overflow-wrap:anywhere}
+#nxt{font-size:calc(var(--fs)*.48);line-height:1.25;color:#4a4a4a;margin-top:.9em;overflow-wrap:anywhere}
+#ph .w{color:#8c8c8c;transition:color .12s}#ph .w.r{color:#fff}
+#ph .w.em{color:#a8923a}#ph .w.em.r{color:var(--em)}
+#sc{position:absolute;inset:0;overflow:hidden}
+#sci{padding:0 max(6vw,env(safe-area-inset-left));font-size:var(--fs);line-height:1.34;font-weight:700;transition:transform .55s ease-out;will-change:transform;position:relative;overflow-wrap:anywhere}
+#sci p{margin:0 0 .9em}
+#sci .w{color:#d6d6d6}#sci .w.r{color:#4f4f4f}#sci .w.em{color:var(--em)}#sci .w.em.r{color:#6b6020}
+#sci .w.c{color:#fff;text-decoration:underline 4px var(--rec);text-underline-offset:.16em}
+#hud{position:absolute;left:0;right:0;bottom:0;padding:0 14px max(10px,env(safe-area-inset-bottom));pointer-events:none}
+#left{color:#5a5a5a;font-size:14px;text-align:right;margin-bottom:6px;font-variant-numeric:tabular-nums}
+#trk{height:3px;background:#1a1a1a;border-radius:2px;overflow:hidden}#bar{height:100%;width:0;background:var(--rec);transition:width .3s linear}
+#cd{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;color:#777;font-size:min(36vw,220px);font-weight:700;line-height:1}
+#cd small{font-size:16px;color:#555;font-weight:400}
+#pz,#dn{position:absolute;inset:0;display:none;flex-direction:column;justify-content:flex-end;background:rgba(0,0,0,.78)}
+.pan{background:#0e0e0e;border-top:1px solid #262626;border-radius:20px 20px 0 0;padding:18px max(16px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:12px;max-width:720px;width:100%;margin:0 auto}
+.st{color:#aaa;text-align:center;font-variant-numeric:tabular-nums}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g3 button,.adj button{min-height:50px;border-radius:12px;border:1px solid #333;background:#181818;font-weight:700;font-size:15px;line-height:1.15}
+.adj{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.adj>div{display:grid;grid-template-columns:50px minmax(0,1fr) 50px;align-items:center;text-align:center;gap:6px}
+.adj span{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.adj span small{display:block;color:#888;font-weight:400;font-size:13px}
+.adj button{font-size:24px}
+.hint{color:#6f6f6f;font-size:13px;text-align:center}
+#toast{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:#1d1d1d;color:#fff;padding:10px 18px;border-radius:12px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none;white-space:nowrap}
+.seg button:disabled{opacity:.35;cursor:default}
+.ghost:disabled{opacity:.35;cursor:default}
+.mrow2{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+#mic{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:none;align-items:center;gap:8px;color:#555;font-size:13px;pointer-events:none}
+#mic i{width:10px;height:10px;border-radius:50%;background:#444}
+#mic.on i{background:var(--rec);box-shadow:0 0 10px var(--rec);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+#heard{color:#3a3a3a;font-size:13px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+#meas{position:fixed;inset:0;background:#000;z-index:20;display:none;overflow:auto}
+#meas .mb{max-width:720px;margin:0 auto;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));display:grid;gap:16px}
+#meas h2{font-size:32px;line-height:1.05;margin:8px 0 0}
+#mText{font-size:24px;line-height:1.45;font-weight:700}
+#mText .w{color:#6d6d6d;transition:color .12s}#mText .w.r{color:#fff}
+#mRes{font-size:18px;min-height:1.5em}#mRes b{font-size:44px;display:block;line-height:1.1}
+.mbtn{display:flex;gap:10px;flex-wrap:wrap}.mbtn>*{flex:1 1 140px}
+@media (prefers-reduced-motion:reduce){#sci,#bar,#ph .w,#mText .w{transition:none}#mic.on i{animation:none}}
+</style>
+</head>
+<body>
+<main id="home">
+  <div class="top"><span class="dot"></span><h1>Teleprompter</h1></div>
+  <p class="sub">Paste your script, press Start, and read it at podcast pace.</p>
+  <div class="est"><b id="eTime">0:00</b><span id="eInfo">0 words</span></div>
+  <textarea id="txt" spellcheck="false" placeholder="Paste your transcript here…"></textarea>
+  <div class="row"><span class="note" id="sampleNote">Sample text. Paste your transcript over it.</span><button class="ghost" id="clr" type="button">Clear</button></div>
+  <details><summary>Pacing marks you can add</summary><ul>
+    <li><code>//</code> adds a dramatic pause</li>
+    <li><code>*word*</code> or <code>*a few words*</code> shows them in yellow for emphasis</li>
+    <li><code>[slow]</code> … <code>[/slow]</code> reads that part about 1.5× slower</li>
+    <li>A blank line between paragraphs adds a breath</li>
+  </ul></details>
+  <div class="set">
+    <div><div class="lab">Display</div>
+      <div class="seg" id="mode"><button type="button" data-v="phrase">Phrase<small>a few words at a time</small></button><button type="button" data-v="scroll">Scroll<small>classic prompter</small></button></div></div>
+    <div><div class="lab">Pace</div>
+      <div class="seg" id="pace"><button type="button" data-v="timer">Timer<small>steady, set speed</small></button><button type="button" data-v="voice">My voice<small>moves as you speak</small></button></div>
+      <div class="note" id="micNote" style="margin-top:8px">Checking the microphone…</div></div>
+    <div><div class="lab">Speed <output id="oW"></output></div>
+      <div class="seg" id="pre"><button type="button" data-v="135">Calm<small>135</small></button><button type="button" data-v="155">Podcast<small>155</small></button><button type="button" data-v="175">Energetic<small>175</small></button></div>
+      <input type="range" id="wpm" min="100" max="220" step="5" aria-label="Words per minute">
+      <div class="mrow2"><span class="note">Not sure? Read a paragraph aloud and it sets your speed.</span><button class="ghost" id="mOpen" type="button" disabled>Measure my pace</button></div></div>
+    <div><div class="lab">Text size <output id="oF"></output></div>
+      <input type="range" id="fsz" min="28" max="88" step="2" aria-label="Text size">
+      <div class="pv">Discipline is a promise</div></div>
+    <div class="tgs">
+      <label class="tg"><span>Near the camera<small>Text sits high on the screen, close to the front lens</small></span><input type="checkbox" id="tTop"></label>
+      <label class="tg"><span>Show next phrase<small>A dim preview under the current words</small></span><input type="checkbox" id="tNext"></label>
+      <label class="tg"><span>Show progress<small>Time left and a thin bar at the bottom</small></span><input type="checkbox" id="tProg"></label>
+      <label class="tg"><span>Mirror text<small>For a glass teleprompter rig</small></span><input type="checkbox" id="tMir"></label>
+    </div>
+  </div>
+</main>
+<div class="go"><div><button class="alt" id="cont" type="button" hidden></button><button class="big" id="start" type="button"><i></i>Start</button></div></div>
+<div id="msg"></div>
+
+<section id="meas" aria-label="Measure my pace"><div class="mb">
+  <h2>Measure my pace</h2>
+  <p class="note" id="mInfo" style="margin:0;font-size:16px">Press Start, then read this out loud the way you would on camera. It stops by itself at the end.</p>
+  <div id="mText"></div>
+  <div id="mRes"></div>
+  <div class="mbtn"><button class="big" id="mGo" type="button"><i></i>Start</button><button class="alt" id="mUse" type="button" hidden></button><button class="alt" id="mClose" type="button">Close</button></div>
+</div></section>
+
+<section id="stage" aria-label="Teleprompter">
+  <div id="ph"><div id="cur"></div><div id="nxt"></div></div>
+  <div id="sc"><div id="sci"></div></div>
+  <div id="mic"><span id="micT">Listening</span><i></i></div>
+  <div id="hud"><div id="heard"></div><div id="left"></div><div id="trk"><div id="bar"></div></div></div>
+  <div id="cd"><span id="cdn">3</span><small>Tap to pause any time</small></div>
+  <div id="toast"></div>
+  <div id="pz"><div class="pan">
+    <div class="st" id="pst"></div>
+    <button class="big" id="res" type="button"><i></i>Resume</button>
+    <div class="g3"><button type="button" id="pBack">Back a sentence</button><button type="button" id="pRe">Restart</button><button type="button" id="pEx">Exit</button></div>
+    <div class="adj">
+      <div id="wAdj"><button type="button" id="wD" aria-label="Slower">−</button><span id="pW"></span><button type="button" id="wU" aria-label="Faster">+</button></div>
+      <div><button type="button" id="fD" aria-label="Smaller text">−</button><span id="pF"></span><button type="button" id="fU" aria-label="Bigger text">+</button></div>
+    </div>
+    <div class="hint">While reading: tap to pause · swipe left or right to skip a sentence · swipe up or down to change speed</div>
+  </div></div>
+  <div id="dn"><div class="pan">
+    <div class="st" style="font-size:22px;color:#fff;font-weight:700">That's the end.</div>
+    <div class="st" id="dst"></div>
+    <div class="g3" style="grid-template-columns:repeat(2,minmax(0,1fr))"><button type="button" id="dRe">Read again</button><button type="button" id="dEx">Back to script</button></div>
+  </div></div>
+</section>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const DEF={mode:'phrase',wpm:155,fs:44,top:true,next:true,prog:true,mirror:false,voice:false};
+const S=Object.assign({},DEF,store.get('tp.settings',{}));
+const SAMPLE=`Most people think discipline means waking up at 5 a.m. // It doesn't.
+
+Discipline is a promise you keep to yourself, *especially* on the days when nobody is watching. And here's the thing — you don't need motivation to start. You need a system that makes starting easy.
+
+So today, we're going to talk about three simple habits. [slow]Three habits that quietly change everything.[/slow] Stay till the end, because the third one surprised even me.`;
+let text=store.get('tp.text',null);if(text==null)text=SAMPLE;
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>{t=Math.round(t);return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+const hash=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return h};
+const WEAK=new Set('a an the to of and or but in on at for with from by is are was as that this my your our their his her its if so we you it i'.split(' '));
+
+function parse(src){
+  const W=[];let emph=false,slow=false,pi=0;
+  for(const para of src.replace(/\r/g,'').split(/\n\s*\n/)){
+    const toks=para.replace(/\[slow\]/gi,' \u0001 ').replace(/\[\/slow\]/gi,' \u0002 ').replace(/\/\//g,' \u0003 ').split(/\s+/).filter(Boolean);
+    let n=0;
+    for(let t of toks){
+      const last=W[W.length-1];
+      if(t==='\u0001'){slow=true;continue}
+      if(t==='\u0002'){slow=false;continue}
+      if(t==='\u0003'){if(last){last.brk=Math.max(last.brk,1);last.hard=true}continue}
+      if(/^[—–\-]+$/.test(t)){if(last)last.brk=Math.max(last.brk,.3);continue}
+      if(t[0]==='*'){emph=true;t=t.slice(1)}
+      const e=emph,closes=t.includes('*');t=t.replace(/\*/g,'');if(closes)emph=false;
+      if(!t)continue;
+      const end=t.replace(/["'”’)\]]+$/,'');
+      let p=0;
+      if(/(\.\.\.|…)$/.test(end))p=.5;else if(/[.?!।]$/.test(end))p=.6;else if(/[,;:]$/.test(end))p=.25;else if(/[—–]$/.test(end))p=.3;
+      const core=t.replace(/[^\p{L}\p{N}]/gu,''),len=Array.from(core).length||1,dig=(core.match(/\d/g)||[]).length;
+      let w=.55+.1*Math.min(len,12)+.15*dig;if(slow)w*=1.5;
+      W.push({t,e,w,brk:p,sent:p>=.5,hard:p>=.5,pi});n++;
+    }
+    if(n){const l=W[W.length-1];l.brk=Math.max(l.brk,1.2);l.sent=l.hard=true;pi++}
+  }
+  return W;
+}
+function chunk(W){
+  const C=[];let s=0,chars=0;
+  for(let i=0;i<W.length;i++){
+    const w=W[i],n=i-s+1;chars+=w.t.length+1;
+    const cut=w.hard||(w.brk>0&&n>=2)||n>=6||chars>=30;
+    if(cut&&!w.brk&&n>2&&WEAK.has(w.t.toLowerCase())){C.push([s,i-1]);s=i;chars=w.t.length+1;continue}
+    if(cut||i===W.length-1){C.push([s,i]);s=i+1;chars=0}
+  }
+  return C;
+}
+
+let W=[],C=[],w2c=[],sents=[],k=1,ps=1;
+function calib(){
+  ps=Math.sqrt(155/S.wpm);const N=W.length,T=N*60/S.wpm;
+  const P=W.reduce((a,x)=>a+x.brk,0)*ps,sw=W.reduce((a,x)=>a+x.w,0)||1;
+  k=Math.max(T-P,T*.5)/sw;
+}
+const dur=i=>W[i].w*k+W[i].brk*ps;
+const remain=(i,a)=>{let t=-a;for(let j=i;j<W.length;j++)t+=dur(j);return Math.max(0,t)};
+function build(){
+  W=parse(text);C=chunk(W);w2c=[];C.forEach(([a,b],c)=>{for(let j=a;j<=b;j++)w2c[j]=c});
+  sents=[];W.forEach((x,j)=>{if(j===0||W[j-1].sent)sents.push(j)});calib();NW=W.map(x=>norm(x.t));
+}
+
+/* ---------- voice matching ---------- */
+let NW=[];
+const norm=s=>s.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]/gu,'');
+const toWords=s=>String(s||'').split(/\s+/).map(norm).filter(Boolean);
+function near1(a,b){if(Math.abs(a.length-b.length)>1)return false;let x=0,y=0,e=0;while(x<a.length&&y<b.length){if(a[x]===b[y]){x++;y++;continue}if(++e>1)return false;if(a.length>b.length)x++;else if(b.length>a.length)y++;else{x++;y++}}return e+(a.length-x)+(b.length-y)<=1}
+const same=(a,b)=>a===b||(a.length>=4&&b.length>=4&&(near1(a,b)||a.startsWith(b)||b.startsWith(a)));
+function score(A,p,tail){let sc=1,q=p-1;for(let k=tail.length-2;k>=0&&q>=0&&p-q<14;k--){for(let d=0;d<3&&q-d>=0;d++){if(A[q-d]&&same(tail[k],A[q-d])){sc+=d?.7:1;q-=d+1;break}}}return sc}
+/* where in script A is the speaker, given the last heard words; cur = last word already matched */
+function locate(A,cur,tail){
+  const last=tail[tail.length-1];if(!last)return null;let bp=null,bs=0;
+  for(let p=Math.max(0,cur-15),hi=Math.min(A.length-1,cur+30);p<=hi;p++){
+    if(!A[p]||!same(last,A[p]))continue;
+    const sc=score(A,p,tail),d=p-cur;
+    const ok=d<-1?sc>=3.5:d>9?sc>=3:(sc>=1.7||(last.length>=5&&d>=0&&d<=4));
+    if(!ok)continue;
+    if(sc>bs||(sc===bs&&Math.abs(d-1)<Math.abs(bp-cur-1))){bs=sc;bp=p}
+  }
+  return bp;
+}
+
+/* ---------- microphone (Claude dictation) ---------- */
+let D=null,micKnown=false,micOn=false,ourStop=false,fin=[],part=[],listen=null;
+function micUI(){
+  const b=document.querySelector('#pace button[data-v=voice]'),n=$('#micNote');
+  b.disabled=!D;$('#mOpen').disabled=!D;
+  if(!micKnown){n.textContent='Checking the microphone…';return}
+  if(!D){if(S.voice){S.voice=false;syncUI()}n.textContent='My voice needs Chrome on Android or the Claude desktop app. Timer pace works everywhere.';return}
+  n.textContent=S.voice?'The text waits for you and moves as you speak. The first time, you\'ll be asked to allow the microphone.':'Pick My voice to have the text follow you as you speak.';
+}
+function micDot(){$('#mic').classList.toggle('on',micOn);$('#micT').textContent=micOn?'Listening':'Mic off'}
+function micStart(){fin=[];part=[];ourStop=false;if(!D)return;try{D.start().catch(e=>micFail(String(e&&(e.code||e.reason||e.message)||e)))}catch(e){micFail(String(e))}}
+function micStop(){if(!D)return;ourStop=micOn;try{D.stop().catch(()=>{})}catch(e){}}
+function heard(){
+  if(listen==='play'&&state==='run'&&V){$('#heard').textContent=fin.concat(part).slice(-8).join(' ');voiceStep()}
+  else if(listen==='meas')measStep();
+}
+function micFail(r){
+  const denied=/not_granted/.test(r);
+  if(listen==='meas'){measStop(denied?'Microphone not allowed. You can still set the speed with the slider.':'The microphone did not start. Try again.');return}
+  if(listen==='play'){if(denied){S.voice=false;saveS();V=false;layout();show()}if(state==='run')pause(denied?'Microphone not allowed, so the timer paces you now. Tap Resume.':'The microphone did not start. Tap Resume to try again.')}
+}
+function micLost(reason){
+  if(listen==='play'&&state==='run'&&V)pause('The microphone stopped'+(reason?' ('+reason+')':'')+'. Tap Resume to listen again.');
+  else if(listen==='meas'&&mState==='listen')measDone();
+}
+if(window.claude&&typeof claude.use==='function'){
+  claude.use('dictation').then(d=>{
+    D=d;micKnown=true;
+    if(d){
+      d.onPartial(({text})=>{part=toWords(text);heard()});
+      d.onFinal(({text})=>{fin=fin.concat(toWords(text)).slice(-40);part=[];heard()});
+      d.onState(({state:st,reason})=>{micOn=st==='listening';micDot();if(st==='idle'){if(ourStop){ourStop=false;return}micLost(reason)}});
+    }
+    micUI();
+  }).catch(()=>{micKnown=true;micUI()});
+}else micKnown=true;
+
+/* ---------- home ---------- */
+const txt=$('#txt');txt.value=text;
+const saveS=()=>store.set('tp.settings',S);
+function estimate(){
+  build();const N=W.length;
+  $('#eTime').textContent=fmt(remain(0,0));
+  $('#eInfo').textContent=N.toLocaleString()+' words · at '+S.wpm+' wpm';
+  $('#sampleNote').style.visibility=text===SAMPLE?'visible':'hidden';
+  const pos=store.get('tp.pos',null),c=$('#cont');
+  if(pos&&pos.h===hash(text)&&pos.i>3&&pos.i<N-3){c.hidden=false;c.textContent='Continue from '+Math.round(pos.i/N*100)+'%';c.dataset.i=pos.i}else c.hidden=true;
+}
+function syncUI(){
+  document.documentElement.style.setProperty('--fs',S.fs+'px');
+  for(const b of document.querySelectorAll('#mode button'))b.setAttribute('aria-pressed',b.dataset.v===S.mode);
+  for(const b of document.querySelectorAll('#pre button'))b.setAttribute('aria-pressed',+b.dataset.v===S.wpm);
+  for(const b of document.querySelectorAll('#pace button'))b.setAttribute('aria-pressed',(b.dataset.v==='voice')===S.voice);
+  $('#wpm').value=S.wpm;$('#oW').textContent=S.wpm+' wpm';
+  $('#fsz').value=S.fs;$('#oF').textContent=S.fs+' px';
+  $('#tTop').checked=S.top;$('#tNext').checked=S.next;$('#tProg').checked=S.prog;$('#tMir').checked=S.mirror;
+}
+let tId;
+txt.addEventListener('input',()=>{text=txt.value;clearTimeout(tId);tId=setTimeout(()=>{store.set('tp.text',text);estimate()},250)});
+let clrArm=0;
+$('#clr').addEventListener('click',e=>{
+  if(Date.now()-clrArm<3000){text='';txt.value='';store.set('tp.text','');estimate();txt.focus();e.target.textContent='Clear';clrArm=0;return}
+  clrArm=Date.now();e.target.textContent='Tap again to clear';setTimeout(()=>{e.target.textContent='Clear'},3000);
+});
+$('#mode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.mode=b.dataset.v;saveS();syncUI()});
+$('#pace').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;S.voice=b.dataset.v==='voice';saveS();syncUI();micUI()});
+$('#pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.wpm=+b.dataset.v;saveS();syncUI();estimate()});
+$('#wpm').addEventListener('input',e=>{S.wpm=+e.target.value;saveS();syncUI();estimate()});
+$('#fsz').addEventListener('input',e=>{S.fs=+e.target.value;saveS();syncUI()});
+[['tTop','top'],['tNext','next'],['tProg','prog'],['tMir','mirror']].forEach(([id,key])=>$('#'+id).addEventListener('change',e=>{S[key]=e.target.checked;saveS()}));
+function msg(t){const m=$('#msg');m.textContent=t;m.style.opacity=1;clearTimeout(m._t);m._t=setTimeout(()=>m.style.opacity=0,1800)}
+
+/* ---------- player ---------- */
+const stage=$('#stage'),cur=$('#cur'),nxt=$('#nxt'),sci=$('#sci'),ph=$('#ph'),sc=$('#sc');
+let i=0,acc=0,run=false,raf=0,lt=0,curC=-1,phSpans=[],spans=[],lastI=-1,lastTop=-1,state='off',runT=0,lock=null,V=false;
+function voiceStep(){
+  const tail=fin.concat(part).slice(-8);if(!tail.length)return;
+  const p=locate(NW,i-1,tail);if(p==null)return;
+  if(p>=W.length-1){i=W.length-1;show();finish();return}
+  if(p+1!==i){i=p+1;show()}
+}
+const span=j=>`<span class="w${W[j].e?' em':''}" data-i="${j}">${esc(W[j].t)}</span>`;
+async function wake(){try{if('wakeLock' in navigator)lock=await navigator.wakeLock.request('screen')}catch(e){lock=null}}
+function fullscreen(on){try{if(on){const p=document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();if(p)p.catch(()=>{})}else if(document.fullscreenElement){const p=document.exitFullscreen();if(p)p.catch(()=>{})}}catch(e){}}
+function toast(t){const x=$('#toast');x.textContent=t;x.style.opacity=1;clearTimeout(x._t);x._t=setTimeout(()=>x.style.opacity=0,900)}
+
+function layout(){
+  const phrase=S.mode==='phrase';
+  ph.style.display=phrase?'':'none';sc.style.display=phrase?'none':'';
+  ph.classList.toggle('near',S.top);ph.classList.toggle('flip',S.mirror);sc.classList.toggle('flip',S.mirror);
+  nxt.style.display=S.next?'':'none';$('#hud').style.display=S.prog||V?'':'none';
+  $('#left').style.display=$('#trk').style.display=S.prog?'':'none';
+  $('#mic').style.display=V?'flex':'none';$('#heard').style.display=V?'':'none';$('#heard').textContent='';micDot();
+  document.documentElement.style.setProperty('--fs',S.fs+'px');
+  if(!phrase){
+    const paras=[];W.forEach((x,j)=>{(paras[x.pi]=paras[x.pi]||[]).push(span(j))});
+    sci.innerHTML=paras.map(p=>'<p>'+p.join(' ')+'</p>').join('');
+    spans=[...sci.querySelectorAll('.w')];lastI=-1;lastTop=-1;
+  }
+  curC=-1;
+}
+function renderChunk(c){
+  const [a,b]=C[c];let h='';for(let j=a;j<=b;j++)h+=span(j)+' ';cur.innerHTML=h;
+  phSpans=[...cur.querySelectorAll('.w')];
+  if(C[c+1]){const [x,y]=C[c+1];nxt.textContent=W.slice(x,y+1).map(o=>o.t).join(' ')}else nxt.textContent='';
+}
+function show(){
+  if(S.mode==='phrase'){
+    const c=w2c[i];if(c!==curC){curC=c;renderChunk(c)}
+    for(const s of phSpans)s.classList.toggle('r',+s.dataset.i<=i);
+  }else{
+    if(lastI<0){spans.forEach((s,j)=>s.classList.toggle('r',j<i))}
+    else{const a=Math.min(i,lastI),b=Math.max(i,lastI);for(let j=a;j<=b;j++)spans[j].classList.toggle('r',j<i);spans[lastI].classList.remove('c')}
+    spans[i].classList.add('c');lastI=i;
+    const top=spans[i].offsetTop;
+    if(top!==lastTop){lastTop=top;sci.style.transform=`translateY(${Math.round(stage.clientHeight*(S.top?.16:.38)-top)}px)`}
+  }
+  if(S.prog){$('#left').textContent=fmt(remain(i,acc))+' left';$('#bar').style.width=(i/W.length*100)+'%'}
+  store.set('tp.pos',{h:hash(text),i});
+}
+let iv=0;
+function tick(){
+  if(!run)return;
+  const now=performance.now(),dt=Math.min(1,(now-lt)/1000);lt=now;runT+=dt;
+  if(V)return;
+  acc+=dt;let moved=false;
+  while(i<W.length&&acc>=dur(i)){acc-=dur(i);i++;moved=true}
+  if(i>=W.length){finish();return}
+  if(moved)show();
+}
+function loop(){if(!run)return;tick();raf=requestAnimationFrame(loop)}
+function stopClock(){run=false;cancelAnimationFrame(raf);clearInterval(iv)}
+function play(){state='run';run=true;lt=performance.now();raf=requestAnimationFrame(loop);clearInterval(iv);iv=setInterval(tick,60)}
+function pause(note){
+  if(state!=='run')return;stopClock();state='pause';if(V)micStop();
+  $('#pst').textContent=typeof note==='string'?note:'Paused · '+Math.round(i/W.length*100)+'% · '+fmt(remain(i,acc))+' left';
+  $('#wAdj').style.visibility=V?'hidden':'';
+  $('#pW').innerHTML=S.wpm+'<small>wpm</small>';$('#pF').innerHTML=S.fs+'<small>text px</small>';
+  $('#pz').style.display='flex';
+}
+function resume(){if(V)micStart();$('#pz').style.display='none';acc=0;show();play()}
+function again(){if(V)micStart();$('#pz').style.display='none';$('#dn').style.display='none';seek(0);runT=0;if(V)play();else countdown()}
+function seek(j){i=Math.max(0,Math.min(W.length-1,j));acc=0;fin=[];part=[];show()}
+function sentBack(){let s=0;for(const x of sents)if(x<=i)s=x;if(i-s<3){const k2=sents.indexOf(s);if(k2>0)s=sents[k2-1]}seek(s)}
+function sentFwd(){const s=sents.find(x=>x>i);if(s!=null)seek(s);else seek(C[C.length-1][0])}
+function speed(d){S.wpm=Math.max(100,Math.min(220,S.wpm+d));calib();saveS();toast(S.wpm+' wpm');$('#pW').innerHTML=S.wpm+'<small>wpm</small>'}
+function size(d){S.fs=Math.max(28,Math.min(88,S.fs+d));saveS();document.documentElement.style.setProperty('--fs',S.fs+'px');lastTop=-1;show();toast('Text '+S.fs+' px');$('#pF').innerHTML=S.fs+'<small>text px</small>'}
+function countdown(){
+  state='count';const cd=$('#cd');cd.style.display='flex';let n=3;$('#cdn').textContent=n;
+  const tick=()=>{n--;if(n<=0){cd.style.display='none';play();return}$('#cdn').textContent=n;cd._t=setTimeout(tick,800)};
+  cd._t=setTimeout(tick,800);
+}
+function start(from){
+  text=txt.value;store.set('tp.text',text);build();
+  if(!W.length){msg('Paste a transcript first');return}
+  V=S.voice&&!!D;listen='play';if(V)micStart();
+  fullscreen(true);wake();
+  stage.classList.add('on');document.body.style.overflow='hidden';
+  $('#pz').style.display='none';$('#dn').style.display='none';
+  layout();i=Math.max(0,Math.min(W.length-1,from||0));acc=0;runT=0;fin=[];part=[];show();
+  if(V){play();toast('Start talking. The text follows you.')}else countdown();
+}
+function finish(){
+  stopClock();state='done';if(V)micStop();i=W.length-1;show();$('#bar').style.width='100%';store.set('tp.pos',null);
+  $('#dst').textContent='You read '+W.length.toLocaleString()+' words in '+fmt(runT)+'.';
+  $('#dn').style.display='flex';
+}
+function exit(){
+  stopClock();if(V)micStop();listen=null;clearTimeout($('#cd')._t);$('#cd').style.display='none';state='off';
+  stage.classList.remove('on');document.body.style.overflow='';fullscreen(false);
+  try{lock&&lock.release()}catch(e){}lock=null;syncUI();estimate();
+}
+
+$('#start').addEventListener('click',()=>start(0));
+$('#cont').addEventListener('click',e=>start(+e.currentTarget.dataset.i));
+$('#res').addEventListener('click',resume);
+$('#pBack').addEventListener('click',()=>{sentBack();resume()});
+$('#pRe').addEventListener('click',again);
+$('#pEx').addEventListener('click',exit);
+$('#wD').addEventListener('click',()=>speed(-5));$('#wU').addEventListener('click',()=>speed(5));
+$('#fD').addEventListener('click',()=>size(-4));$('#fU').addEventListener('click',()=>size(4));
+$('#pz').addEventListener('click',e=>{if(e.target.id==='pz')resume()});
+$('#dRe').addEventListener('click',again);
+$('#dEx').addEventListener('click',exit);
+
+let g=null;
+stage.addEventListener('pointerdown',e=>{if(state==='run')g={x:e.clientX,y:e.clientY,t:Date.now()}});
+stage.addEventListener('pointerup',e=>{
+  if(!g||state!=='run'){g=null;return}
+  const dx=e.clientX-g.x,dy=e.clientY-g.y;g=null;
+  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)){dx<0?(sentFwd(),toast('Next sentence')):(sentBack(),toast('Back a sentence'))}
+  else if(Math.abs(dy)>50){V?toast('Your voice sets the pace'):speed(dy<0?10:-10)}
+  else if(Math.abs(dx)<15&&Math.abs(dy)<15)pause();
+});
+document.addEventListener('keydown',e=>{
+  if(state==='off')return;
+  if(e.key===' '){e.preventDefault();state==='run'?pause():state==='pause'&&resume()}
+  else if(state==='run'&&e.key==='ArrowLeft')sentBack();
+  else if(state==='run'&&e.key==='ArrowRight')sentFwd();
+  else if(e.key==='ArrowUp'){e.preventDefault();speed(5)}
+  else if(e.key==='ArrowDown'){e.preventDefault();speed(-5)}
+  else if(e.key==='Escape'){state==='run'?pause():exit()}
+});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){if(state==='run')pause()}else if(state!=='off')wake()});
+window.addEventListener('resize',()=>{if(state!=='off'&&S.mode==='scroll'){lastTop=-1;show()}});
+
+/* ---------- measure my pace ---------- */
+let MW=[],MNW=[],mCur=-1,t0=0,t1=0,i0=0,mState='idle';
+const mGo=$('#mGo');
+function mPaint(){for(const s of document.querySelectorAll('#mText .w'))s.classList.toggle('r',+s.dataset.i<=mCur)}
+function mReset(){mCur=-1;mState='idle';$('#mRes').textContent='';$('#mUse').hidden=true;mGo.innerHTML='<i></i>Start';mPaint()}
+function openMeas(){
+  let src=parse(txt.value);if(src.length<25)src=parse(SAMPLE);
+  let n=src.length;for(let j=0;j<src.length;j++){if((j>=44&&src[j].sent)||j>=89){n=j+1;break}}
+  MW=src.slice(0,n);MNW=MW.map(x=>norm(x.t));
+  $('#mText').innerHTML=MW.map((x,j)=>`<span class="w" data-i="${j}">${esc(x.t)}</span>`).join(' ');
+  mReset();$('#meas').style.display='block';document.body.style.overflow='hidden';
+}
+function measStep(){
+  if(mState!=='listen')return;
+  const p=locate(MNW,mCur,fin.concat(part).slice(-8));if(p==null||p<=mCur)return;
+  const now=performance.now();if(mCur<0){t0=now;i0=p}mCur=p;t1=now;mPaint();
+  $('#mRes').textContent='Listening…';
+  if(p>=MW.length-1)measDone();
+}
+function measStop(note){mState='done';listen=null;mGo.innerHTML='<i></i>Try again';$('#mRes').textContent=note}
+function measDone(){
+  if(mState!=='listen')return;micStop();
+  const words=mCur-i0,secs=(t1-t0)/1000;
+  if(words<15||secs<4){measStop('I didn\'t catch enough of it. Read a bit louder or closer to the phone, then try again.');return}
+  measStop('');const raw=words/secs*60,w=Math.max(100,Math.min(220,Math.round(raw/5)*5));
+  $('#mRes').innerHTML='<b>'+Math.round(raw)+' wpm</b>Your natural pace, pauses included.';
+  const u=$('#mUse');u.hidden=false;u.textContent='Use '+w+' wpm';u.dataset.v=w;
+}
+function closeMeas(){if(mState==='listen')micStop();mState='idle';listen=null;$('#meas').style.display='none';document.body.style.overflow=''}
+$('#mOpen').addEventListener('click',openMeas);
+mGo.addEventListener('click',()=>{
+  if(mState==='listen'){measDone();return}
+  listen='meas';micStart();mReset();mState='listen';mGo.textContent='Done';$('#mRes').textContent='Listening… start reading.';
+});
+$('#mUse').addEventListener('click',e=>{S.wpm=+e.currentTarget.dataset.v;saveS();syncUI();estimate();closeMeas();msg('Speed set to '+S.wpm+' wpm')});
+$('#mClose').addEventListener('click',closeMeas);
+
+syncUI();estimate();micUI();
+}
+</script>
+</body>
+</html>
